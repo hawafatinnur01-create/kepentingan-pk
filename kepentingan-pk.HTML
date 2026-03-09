@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permainan Kehormatan Diri</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background: #eef2f7; color: #333; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        video { border: 4px solid #333; border-radius: 10px; width: 100%; max-width: 400px; transform: scaleX(-1); /* Mirror view */ }
+        #question-box { font-size: 1.4em; font-weight: bold; margin: 20px 0; color: #2c3e50; min-height: 60px; }
+        #status { font-size: 1.1em; padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .neutral { background: #d1d1d1; }
+        .correct-bg { background: #d4edda; color: #155724; }
+        .wrong-bg { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🛡️ Cabaran Kehormatan Diri</h1>
+    <p>Sengetkan kepala: <b>Kiri (BETUL ✅)</b> | <b>Kanan (SALAH ❌)</b></p>
+    
+    <div id="question-box">Memuatkan soalan...</div>
+    
+    <video id="video"></video>
+    
+    <div id="status" class="neutral">Sila benarkan akses kamera...</div>
+    <div id="score">Skor: 0</div>
+</div>
+
+<script>
+    const videoElement = document.getElementById('video');
+    const status = document.getElementById('status');
+    const questionBox = document.getElementById('question-box');
+    const scoreElement = document.getElementById('score');
+
+    let score = 0;
+    let currentQuestionIndex = 0;
+    let canAnswer = true;
+
+    const questions = [
+        { q: "Adakah menjaga maruah diri akan membuatkan kita dihormati?", a: "left" },
+        { q: "Adakah berpakaian tidak sopan membantu menjaga kehormatan diri?", a: "right" },
+        { q: "Adakah menjaga kehormatan diri mengelakkan kita daripada gangguan seksual?", a: "left" },
+        { q: "Adakah kita perlu berkongsi maklumat peribadi kepada orang asing?", a: "right" }
+    ];
+
+    function showQuestion() {
+        if (currentQuestionIndex < questions.length) {
+            questionBox.textContent = questions[currentQuestionIndex].q;
+            status.className = "neutral";
+            status.textContent = "Sengetkan kepala untuk menjawab...";
+            canAnswer = true;
+        } else {
+            questionBox.textContent = "Tahniah! Anda tamat permainan.";
+            status.textContent = "Permainan Selesai.";
+        }
+    }
+
+    const faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+    faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+
+    faceMesh.onResults(results => {
+        if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0 || !canAnswer) return;
+
+        const landmarks = results.multiFaceLandmarks[0];
+        // Menggunakan landmark mata (33 = mata kiri, 263 = mata kanan)
+        const diffY = landmarks[33].y - landmarks[263].y;
+
+        if (diffY > 0.04) { // Condong Kanan
+            checkAnswer("right");
+        } else if (diffY < -0.04) { // Condong Kiri
+            checkAnswer("left");
+        }
+    });
+
+    function checkAnswer(direction) {
+        canAnswer = false;
+        const correctDir = questions[currentQuestionIndex].a;
+
+        if (direction === correctDir) {
+            score += 10;
+            status.textContent = "TEPAT! ✅";
+            status.className = "correct-bg";
+        } else {
+            status.textContent = "KURANG TEPAT! ❌";
+            status.className = "wrong-bg";
+        }
+
+        scoreElement.textContent = `Skor: ${score}`;
+        
+        setTimeout(() => {
+            currentQuestionIndex++;
+            showQuestion();
+        }, 2000);
+    }
+
+    const camera = new Camera(videoElement, {
+        onFrame: async () => { await faceMesh.send({image: videoElement}); },
+        width: 400, height: 300
+    });
+    camera.start();
+    showQuestion();
+</script>
+
+</body>
+</html>
